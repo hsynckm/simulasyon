@@ -49,12 +49,12 @@ const INITIAL_NODES = [
   { id: "lp_sealing_pump", screen: "fresh_water", type: "motor", label: "LP Sealing Water (4.0 Bar)", x: 27, y: 82, state: "auto-run", mode: "Auto" },
   { id: "hp_sealing_pump", screen: "fresh_water", type: "motor", label: "HP Sealing Water (Üst Hat)", x: 76, y: 75, state: "auto-stop", mode: "Auto" },
 
-  // 70.3 Shower Water (sw_fresh Auto'da ise Stock ON anında otomatik çalışır; Manual'e alınırsa Stock ON sonrası elle start ister)
+  // 70.3 Shower Water (Tail Cutter pompası Stock ON olmadan devreye giremez)
   { id: "sw_3500", screen: "shower_water", type: "motor", label: "SCWW 3500 kPa (Elek İğneli)", x: 17, y: 65, state: "man-stop", mode: "Manual" },
   { id: "cww_200", screen: "shower_water", type: "motor", label: "CWW 200 kPa (Raspa Yağlama)", x: 17, y: 71, state: "man-stop", mode: "Manual" },
   { id: "cww_2800", screen: "shower_water", type: "motor", label: "CWW 2800 kPa (Elek Dökücü)", x: 17, y: 77, state: "man-stop", mode: "Manual" },
-  { id: "sw_fresh", screen: "shower_water", type: "motor", label: "Fresh Water (Tail Cutter Suyu)", x: 17, y: 83, state: "auto-stop", mode: "Auto" },
-  { id: "scww_350", screen: "shower_water", type: "motor", label: "SCWW 350 kPa (Press Sita)", x: 17, y: 89, state: "man-stop", mode: "Manual" },
+  { id: "sw_fresh", screen: "shower_water", type: "motor", label: "Tail Cutter Pompası (Fresh Water)", x: 17, y: 83, state: "man-stop", mode: "Manual" },
+  { id: "scww_350", screen: "shower_water", type: "motor", label: "SCWW 350 kPa (Press Çıta Yağlama)", x: 17, y: 89, state: "man-stop", mode: "Manual" },
   { id: "scww_2000", screen: "shower_water", type: "motor", label: "SCWW 2000 kPa (Keçe İğneli)", x: 17, y: 95, state: "man-stop", mode: "Manual" },
   { id: "osc_wire_needle", screen: "shower_water", type: "motor", label: "Wire Needle Osilasyon (1407)", x: 94, y: 49, state: "man-stop", mode: "Manual" },
   { id: "osc_wire_fan", screen: "shower_water", type: "motor", label: "Wire Fan Osilasyon (1408)", x: 94, y: 63, state: "man-stop", mode: "Manual" },
@@ -81,12 +81,12 @@ const INITIAL_NODES = [
   { id: "coat_pump", screen: "coating", type: "motor", label: "Coating Agent", x: 25, y: 38, state: "auto-stop", mode: "Auto" },
   { id: "rel_pump", screen: "coating", type: "motor", label: "Release Agent", x: 25, y: 52, state: "auto-stop", mode: "Auto" },
 
-  // 70.2 Press and Stretchers
+  // 70.2 Press and Stretchers (Pres CLOSE aşağı alındı: y=89, LOAD üstte: y=77)
   { id: "doc_cutoff", screen: "press_stretchers", type: "button", label: "Cut off doctor (Load)", x: 15, y: 42, active: false },
   { id: "doc_creping", screen: "press_stretchers", type: "button", label: "Creping doctor (Load)", x: 15, y: 53, active: false },
   { id: "doc_cleaning", screen: "press_stretchers", type: "button", label: "Cleaning doctor (Load)", x: 15, y: 65, active: true },
-  { id: "press_close", screen: "press_stretchers", type: "button", label: "Suction Press: CLOSE", x: 38, y: 82, active: false },
-  { id: "press_load", screen: "press_stretchers", type: "button", label: "Suction Press: LOAD", x: 38, y: 78, active: false },
+  { id: "press_load", screen: "press_stretchers", type: "button", label: "Suction Press: LOAD", x: 38, y: 77, active: false },
+  { id: "press_close", screen: "press_stretchers", type: "button", label: "Suction Press: CLOSE", x: 38, y: 89, active: false },
 
   // 11.5 Approach Screens
   { id: "scr_group_auto", screen: "approach_screens", type: "button", label: "Approach Auto", x: 6, y: 19, active: false },
@@ -112,12 +112,11 @@ const INITIAL_NODES = [
   { id: "reel_drum_m6", screen: "reel_section", type: "motor", label: "Reel Drum (M6)", x: 63, y: 68, state: "auto-stop", mode: "Auto", speedMode: "Stop" },
   { id: "reel_spool_m7", screen: "reel_section", type: "motor", label: "Reel Spool Starter (M7)", x: 49, y: 68, state: "auto-stop", mode: "Auto" },
 
-  // 90 QCS Overview
-  { id: "qcs_yankee_speed", screen: "qcs_overview", type: "button", label: "Yankee Speed Set", x: 52, y: 58, active: false },
-  { id: "qcs_utm_start", screen: "qcs_overview", type: "button", label: "UTM Start", x: 18, y: 50, active: false },
-  { id: "qcs_shortcuts_stock", screen: "qcs_overview", type: "button", label: "Shortcuts -> Stock ON", x: 10, y: 50, active: false, indicator: "red" },
+  // 90 QCS Overview (Tail Cutter kaldırıldı, UTM Start sağa kaydırıldı, resimdeki 2000 yazısı üstüne canlı hız kutusu kondu)
+  { id: "qcs_yankee_speed", screen: "qcs_overview", type: "speedbox", label: "Yankee Speed (m/min)", x: 52, y: 58 },
+  { id: "qcs_utm_start", screen: "qcs_overview", type: "button", label: "UTM Start", x: 21, y: 50, active: false },
+  { id: "qcs_shortcuts_stock", screen: "qcs_overview", type: "button", label: "Shortcuts -> Stock ON", x: 9, y: 50, active: false, indicator: "red" },
   { id: "qcs_stock_flow", screen: "qcs_overview", type: "button", label: "SW/HW Stock Flow (L)", x: 33, y: 37, active: false },
-  { id: "qcs_tail_cutter", screen: "qcs_overview", type: "button", label: "Tek Katır (Tail Cutter)", x: 64, y: 58, active: false },
   { id: "qcs_thread_paper", screen: "qcs_overview", type: "button", label: "Kağıdı Bağla (Run)", x: 75, y: 12, active: false }
 ];
 
@@ -125,25 +124,25 @@ const STEPS = [
   {
     id: 1,
     screen: "shower_water",
-    title: "Press Sita Yağlama Suyunu Aç (SCWW 350 kPa)",
-    desc: "Yankee Run'da, keçe grubu duruyor. Kuru keçeyi döndürmeden önce press sita yağlama suyuna start verilmelidir.",
-    targetText: "70.3 Shower Water sayfasında sol alttan ikinci pompa olan 'SCWW 350 kPa' motoruna tıklayıp Start verin.",
+    title: "Press Çıta Yağlama Suyunu Aç (SCWW 350 kPa)",
+    desc: "Yankee Run'da, keçe grubu duruyor. Kuru keçeyi döndürmeden önce press çıta yağlama suyuna start verilmelidir.",
+    targetText: "70.3 Shower Water sayfasında sol alttan ikinci pompa olan 'SCWW 350 kPa (Press Çıta Yağlama)' motoruna tıklayıp Start verin.",
     checkDone: (s) => s.nodes.scww_350.state.endsWith("run")
   },
   {
     id: 2,
     screen: "wire_press",
     title: "Keçe Grubunu Crawl Modunda Döndür",
-    desc: "Press yağlama suyu açıldı. Şimdi Suction Press Roll motorundan keçe/elek grubunu sürünme (Crawl) hızında başlatın.",
+    desc: "Press çıta yağlama suyu açıldı. Şimdi Suction Press Roll motorundan keçe/elek grubunu sürünme (Crawl) hızında başlatın.",
     targetText: "70.9.4 Wire/Press sayfasında 'Suction Press Roll (M3)' motoruna tıklayıp 'Crawl' seçin.",
-    checkDone: (s) => s.nodes.suction_press_m3.speedMode === "Crawl"
+    checkDone: (s) => s.nodes.suction_press_m3.speedMode === "Crawl" || s.nodes.suction_press_m3.speedMode === "Run"
   },
   {
     id: 3,
     screen: "qcs_overview",
     title: "Yankee Hızını 120 m/dk Yap ve Keçe Grubunu Run'a Al",
-    desc: "Elektrikçi kontrolü tamam. Yankee hızını 120 m/dk'ya çekip 70.9.4 sayfasından Suction Press Roll'u Run moduna alarak senkronlayın.",
-    targetText: "90 QCS sayfasından Yankee hızını 120 m/dk yapın, ardından 70.9.4 sayfasında Suction Press Roll -> Run seçin.",
+    desc: "Elektrikçi kontrolü tamam. Yankee hızını 120 m/dk yapıp 70.9.4 sayfasından Suction Press Roll'u Run moduna alarak senkronlayın.",
+    targetText: "90 QCS sayfasındaki hız kutusundan Yankee hızını 120 m/dk yapın, ardından 70.9.4 sayfasında Suction Press Roll -> Run seçin.",
     checkDone: (s) => s.yankeeSpeed >= 120 && s.nodes.suction_press_m3.speedMode === "Run"
   },
   {
@@ -157,16 +156,16 @@ const STEPS = [
   {
     id: 5,
     screen: "shower_water",
-    title: "Hızı 700 m/dk Yap & Önce Osilasyonları, Sonra Duşları Aç",
-    desc: "Elek iğneli (SCWW 3500), elek dökücü (CWW 2800) ve keçe iğneli (SCWW 2000) motorları sağdaki osilasyon motorları çalışmadan start almaz.",
-    targetText: "Hızı 700 m/dk yapın; 70.3 sayfasında önce sağdaki osilasyonları, sonra CWW 200, SCWW 3500, CWW 2800 pompalarını başlatın.",
-    checkDone: (s) => s.yankeeSpeed >= 700 && s.showersReady
+    title: "Hızı 700 m/dk (>200 m/dk) Yap, Osilasyonları ve Duşları Aç",
+    desc: "Press çıta yağlama hariç diğer duş suları makine ve keçe RUN olup 200 m/dk üzerine çıkmadan ve ilgili osilasyonlar çalışmadan start almaz.",
+    targetText: "Hızı 700 m/dk yapın; 70.3 sayfasında osilasyonları (1407, 1408, 2410, 2431) ve CWW 200, SCWW 3500, CWW 2800 pompalarını başlatın.",
+    checkDone: (s) => s.yankeeSpeed > 200 && s.showersReady
   },
   {
     id: 6,
     screen: "coating",
     title: "Coating Kimyasallarını Devreye Al",
-    desc: "Raspaları ve presi basmadan önce Yankee yüzeyini korumak için Coating pompalarını başlatmalısınız (osilasyon şartı aranmaz).",
+    desc: "Raspaları ve presi basmadan önce Yankee yüzeyini korumak için Coating pompalarını başlatmalısınız.",
     targetText: "10.9 Coating sayfasında sol alttaki 'COATING START' butonuna basıp kimyasal akışını başlatın.",
     checkDone: (s) => s.coatingRunning
   },
@@ -174,15 +173,15 @@ const STEPS = [
     id: 7,
     screen: "press_stretchers",
     title: "En Az 2 Raspayı Bas ve Suction Press Roll'u Yükle",
-    desc: "Presin basması için en az 2 raspa (Cut off + Cleaning) basılı olmalıdır. Ardından sahadaki usta presi önce Close sonra Load yapacaktır.",
-    targetText: "70.2 Press & Stretchers sayfasında 'Cut off doctor'ı basın (Load), ardından Suction Press için önce 'CLOSE' sonra 'LOAD' yapın.",
+    desc: "Hem Yankee hem keçe/elek grubu RUN ve aynı hızda olmalıdır. En az 2 raspa basılı iken önce CLOSE sonra LOAD yapın (pres basılıyken en az 1 raspa basılı kalmalıdır).",
+    targetText: "70.2 Press & Stretchers sayfasında 'Cut off doctor'ı basın, ardından Suction Press için önce 'CLOSE' sonra 'LOAD' yapın.",
     checkDone: (s) => s.pressLoaded
   },
   {
     id: 8,
     screen: "approach_screens",
     title: "Hızı 900 m/dk Yap & Approach Screen'leri Çalıştır",
-    desc: "10.3 Fresh Water sayfasında LP hattının üstündeki HP Sealing Water açık olmalıdır. Ardından 11.5 sayfasında Fault'u resetleyip Auto + Group Start verin.",
+    desc: "10.3 Fresh Water sayfasında üst hattaki HP Sealing Water açık olmalıdır. Ardından 11.5 sayfasında Fault'u resetleyip Auto + Group Start verin.",
     targetText: "10.3 sayfasından üst hattaki HP Sealing Water'ı açın; 11.5 sayfasında Dilution Fault'u resetleyin, Auto + Group Start basın.",
     checkDone: (s) => s.screensRunning && s.yankeeSpeed >= 900
   },
@@ -190,15 +189,15 @@ const STEPS = [
     id: 9,
     screen: "headbox",
     title: "Dilution Control Start, Headbox FILL ve Headbox AUTO",
-    desc: "Dilution Start sonrası Fill kutucuğu beyaza döner. Fill yapıp fan pompalarını %20 doldurduktan hemen sonra hız şartı olmaksızın Headbox AUTO'ya geçebilirsiniz.",
+    desc: "Dilution Start sonrası Fill kutucuğu beyaza döner. Fill (%20) tamamlandıktan hemen sonra hız şartı olmaksızın Headbox AUTO'ya basılabilir.",
     targetText: "70.1 Headbox sayfasında sırasıyla 'Dilution Start' -> 'Headbox FILL' -> 'Headbox AUTO' butonlarına basın.",
     checkDone: (s) => s.headboxAuto
   },
   {
     id: 10,
     screen: "we_hood",
-    title: "Hızı 1100 m/dk Yap & Hood Başlangıç Sıcaklığını Gir (275-300°C)",
-    desc: "Hamur alıp hood'ları kapatmadan önce 62.1 WE AirCap sayfasından hood sıcaklığını 275°C veya 300°C olarak ayarlayın ve hızı 1100 m/dk yapın.",
+    title: "Hızı 1100 m/dk Yap & Hood Sıcaklığını Gir (275-300°C)",
+    desc: "Hamur alıp hood'ları kapatmadan önce 62.1 WE AirCap sayfasından başlangıç sıcaklığını 275°C veya 300°C girin ve hızı 1100 m/dk yapın.",
     targetText: "62.1 WE AirCap sayfasında 'Hood Sıcaklık Ayarı'ndan 275°C veya 300°C girin ve hızı 1100 m/dk yapın.",
     checkDone: (s) => s.hoodTempSet && s.yankeeSpeed >= 1100
   },
@@ -206,25 +205,25 @@ const STEPS = [
     id: 11,
     screen: "qcs_overview",
     title: "UTM Start Ver & Shortcuts -> Stock ON ile Hamur Al",
-    desc: "UTM Start sonrası Stock ON dediğinizde Tail Cutter suyu (70.3 Fresh Water) Auto modundaysa otomatik başlar; Manuel modundaysa Stock ON sonrası manuel start verebilirsiniz.",
+    desc: "UTM Start sonrası Shortcuts -> Stock ON ile hamur alın. Tail Cutter pompası (70.3) Stock ON olmadan kesinlikle devreye giremez.",
     targetText: "90 QCS sayfasında önce 'UTM Start', ardından 'Shortcuts -> Stock ON' butonuna basın.",
-    checkDone: (s) => s.stockOn && s.nodes.sw_fresh.state.endsWith("run")
+    checkDone: (s) => s.stockOn
   },
   {
     id: 12,
-    screen: "qcs_overview",
-    title: "İlk Hamur Akışlarını Gir (1000 -> 1300 l/min)",
-    desc: "SW ve HW Stock Flow 'L' modunda iken ilk hamur akışlarını (1000–1400 l/min) girin; akış girildikten sonra hood'lar kapatılabilir.",
-    targetText: "90 QCS sayfasında 'SW/HW Stock Flow (L)' üzerinden ilk hamur akışını (en az 1000 l/min) girin.",
-    checkDone: (s) => s.stockFlow >= 1000
+    screen: "shower_water",
+    title: "70.3 Shower Water'daki Tail Cutter Pompasına Start Ver",
+    desc: "Stock ON ile hamur alındı; şimdi Tail Cutter pompasının devreye girme izni açıldı. 70.3 sayfasından Tail Cutter pompasına start verin.",
+    targetText: "70.3 Shower Water sayfasında 'Tail Cutter Pompası (Fresh Water)' motoruna tıklayıp Start verin.",
+    checkDone: (s) => s.nodes.sw_fresh.state.endsWith("run")
   },
   {
     id: 13,
-    screen: "we_hood",
-    title: "Yaş (Wet End) ve Kuru (Dry End) Hood'ları Kapat",
-    desc: "Hood sıcaklığı girildi ve ilk hamur akışları verildi. Şimdi önce Wet End, ardından Dry End Hood'u kapatarak sıcak hava akışını devreye alın.",
-    targetText: "62.1 WE AirCap sayfasında önce 'Wet End Hood CLOSE', ardından 'Dry End Hood CLOSE' butonlarına basın.",
-    checkDone: (s) => s.hoodReady
+    screen: "qcs_overview",
+    title: "İlk Hamur Akışlarını Gir (1000 -> 1300 l/min) & Hood'ları Kapat",
+    desc: "SW/HW Stock Flow 'L' modunda ilk hamur akışlarını girdikten sonra 62.1 sayfasında Wet End ve Dry End Hood'ları kapatın.",
+    targetText: "90 QCS'ten Stock Flow (en az 1000 l/min) girin, ardından 62.1 sayfasında Wet End ve Dry End Hood'ları kapatın.",
+    checkDone: (s) => s.stockFlow >= 1000 && s.hoodReady
   },
   {
     id: 14,
@@ -237,9 +236,9 @@ const STEPS = [
   {
     id: 15,
     screen: "qcs_overview",
-    title: "Tek Katırı Devreye Al, Kağıdı Bağla ve Üretime Geç",
-    desc: "Tüm şartlar hazır! Tek katırı devreye alıp kağıdı bobine bağlayın ve üretimi başlatın.",
-    targetText: "90 QCS sayfasında önce 'Tek Katır (Tail Cutter)', ardından 'Kağıdı Bağla (Run)' butonuna basın.",
+    title: "Kağıdı Bağla ve Üretime Geç (Run)",
+    desc: "Tail Cutter suyu açık, Hood'lar kapalı ve Reel Drum hazır! 90 QCS sayfasından kağıdı bobine bağlayın.",
+    targetText: "90 QCS sayfasında 'Kağıdı Bağla (Run)' butonuna basın.",
     checkDone: (s) => s.paperThreaded
   }
 ];
