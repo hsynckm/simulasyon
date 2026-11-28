@@ -1,4 +1,4 @@
-// TM2 Valmet DNA Operatör Simülatörü Çekirdek Mantığı (V3 — Güncel Saha Lojikleri)
+// TM2 Valmet DNA Operatör Simülatörü Çekirdek Mantığı (V4 — Tam Saha İnterlock & Geri Dönüş Koruması)
 
 let state = {};
 let activeScreenId = "shower_water";
@@ -33,7 +33,6 @@ function initState() {
     stockOn: false,
     hoodReady: false,
     reelReady: false,
-    tailCutterActive: false,
     paperThreaded: false,
     nodes: nodesMap
   };
@@ -90,8 +89,8 @@ function updateTelemetry() {
   const tailWaterOn = state.nodes.sw_fresh.state.endsWith("run");
   const tailPill = document.getElementById("pill-tail-water");
   tailPill.textContent = tailWaterOn
-    ? `Tail Cutter Suyu (${state.nodes.sw_fresh.mode}): ÇALIŞIYOR`
-    : `Tail Cutter Suyu (${state.nodes.sw_fresh.mode}): KAPALI`;
+    ? `Tail Cutter Pompası (${state.nodes.sw_fresh.mode}): ÇALIŞIYOR`
+    : `Tail Cutter Pompası (${state.nodes.sw_fresh.mode}): KAPALI`;
   tailPill.className = tailWaterOn ? "pill pill-green" : "pill pill-warn";
 }
 
@@ -106,7 +105,6 @@ function evaluateProgress() {
     s.cww_2800.state.endsWith("run") &&
     s.scww_350.state.endsWith("run");
 
-  // Hood hazır şartı: Sıcaklık girilmiş (275/300°C) + Wet End kapalı + Dry End kapalı
   state.hoodReady = state.hoodTempSet && s.hood_wet_close.active && s.hood_dry_close.active;
   state.reelReady = s.reel_drum_m6.speedMode === "Run" && s.reel_spool_m7.state.endsWith("run");
 
@@ -252,6 +250,12 @@ function renderHotspots() {
           arrows.textContent = ">>";
           el.appendChild(arrows);
         }
+      } else if (node.type === "speedbox") {
+        // QCS resimdeki 2000 yazısının üstünde verilen hızı gösteren kutu
+        const sbox = document.createElement("div");
+        sbox.className = "dna-speed-box";
+        sbox.textContent = `${state.yankeeSpeed} m/min`;
+        el.appendChild(sbox);
       } else {
         const box = document.createElement("div");
         box.className = "dna-btn-box" + (node.active ? " active-green" : "");
@@ -304,7 +308,9 @@ function openFaceplate(node) {
   currentTargetNode = node;
   const modal = document.getElementById("faceplate-modal");
   document.getElementById("fp-title").textContent = node.label;
-  document.getElementById("fp-state-text").textContent = node.state ? node.state.toUpperCase() : (node.active ? "AKTİF" : "PASİF");
+  document.getElementById("fp-state-text").textContent = node.state
+    ? node.state.toUpperCase()
+    : (node.type === "speedbox" ? `${state.yankeeSpeed} m/min` : (node.active ? "AKTİF" : "PASİF"));
   document.getElementById("fp-mode-text").textContent = node.mode || "DCS Kontrol";
 
   const dyn = document.getElementById("fp-dynamic-controls");
@@ -416,13 +422,13 @@ function openFaceplate(node) {
         evaluateProgress();
       });
       addFpBtn("Start", true, () => handleGenericStart(node));
-      addFpBtn("Stop", false, () => {
-        node.state = node.mode === "Auto" ? "auto-stop" : "man-stop";
-        closeFaceplate();
-        evaluateProgress();
-      });
+
+      // Dilution pompası çalıştıktan sonra doğrudan üzerinden bile Stop yapılamaz!
+      if (node.id !== "dil_motor") {
+        addFpBtn("Stop", false, () => handleGenericStop(node));
+      }
     } else {
-      addFpBtn("Çalıştır / Aktif Et", true, () => handleButtonAction(node));
+      addFpBtn("Çalıştır / Geri Al", true, () => handleButtonAction(node));
     }
   }
 
@@ -441,11 +447,55 @@ function closeFaceplate() {
   document.getElementById("faceplate-modal").classList.add("hidden");
 }
 
+// GERİYE DÖNÜK DURDURMA KİLİTLERİ
+function handleGenericStop(node) {
+  if (node.id === "dil_motor") {
+    return showInterlockError("Dilution pompasına doğrudan veya dolaylı olarak STOP verilemez!");
+  }
+  if (node.id === "scww_350" && state.wireSpeed > 0) {
+    return showInterlockError("Keçe/elek grubu dönerken Press Çıta Yağlama suyu (SCWW 350 kPa) geriye dönük kapatılamaz!");
+  }
+  if (node.id === "osc_wire_needle" && state.nodes.sw_3500.state.endsWith("run")) {
+    return showInterlockError("SCWW 3500 kPa duşu çalışırken Wire Needle osilasyonu durdurulamaz!");
+  }
+  if (node.id === "osc_wire_fan" && state.nodes.cww_2800.state.endsWith("run")) {
+    return showInterlockError("CWW 2800 kPa duşu çalışırken Wire Fan osilasyonu durdurulamaz!");
+  }
+  if (node.id === "osc_felt_needle" && state.nodes.scww_2000.state.endsWith("run")) {
+    return showInterlockError("SCWW 2000 kPa duşu çalışırken Felt Needle osilasyonu durdurulamaz!");
+  }
+  if ((node.id === "sw_3500" || node.id === "cww_200" || node.id === "cww_2800") && (state.coatingRunning || state.pressLoaded)) {
+    return showInterlockError("Coating veya Pres aktifken ana duş suları geriye dönük kapatılamaz!");
+  }
+  if (node.id === "hp_sealing_pump" && state.screensRunning) {
+    return showInterlockError("Approach Screens çalışırken HP Sealing Water geriye dönük kapatılamaz!");
+  }
+  if ((node.id === "sw_prim_screen" || node.id === "hw_prim_screen" || node.id === "dil_screen") && (state.dilutionRunning || state.headboxFilled)) {
+    return showInterlockError("Dilution Control veya Headbox devredeyken Approach Screens durdurulamaz!");
+  }
+  if ((node.id === "fan_pump_y" || node.id === "fan_pump_h") && state.headboxAuto) {
+    return showInterlockError("Headbox AUTO devredeyken Fan Pompaları durdurulamaz!");
+  }
+  if (node.id === "sw_fresh" && state.paperThreaded) {
+    return showInterlockError("Kağıt üretimdeyken Tail Cutter suyu kapatılamaz!");
+  }
+
+  node.state = node.mode === "Auto" ? "auto-stop" : "man-stop";
+  logEvent(`${node.label} durduruldu.`);
+  closeFaceplate();
+  evaluateProgress();
+}
+
 function handleDriveCommand(node, cmd) {
   if (node.id === "suction_press_m3") {
+    // Keçe RUN moduna geçtikten sonra geriye dönük Crawl veya Durdur komutu verilemez!
+    if (node.speedMode === "Run" && (cmd === "Crawl" || cmd === "Durdur" || cmd === "Tatil Hızı")) {
+      return showInterlockError("Keçe/elek grubu RUN modunda şartları sağladıktan sonra geriye dönük Crawl veya Durdur komutu verilemez!");
+    }
+
     const sitaOk = state.nodes.scww_350.state.endsWith("run");
     if ((cmd === "Crawl" || cmd === "Run") && !sitaOk) {
-      return showInterlockError("Press sita yağlama suyu (SCWW 350 kPa) kapalı! Su açılmadan keçe grubu döndürülemez.");
+      return showInterlockError("Press çıta yağlama suyu (SCWW 350 kPa) kapalı! Su açılmadan keçe grubu döndürülemez.");
     }
     if (cmd === "Run" && node.speedMode !== "Crawl" && state.wireSpeed === 0) {
       return showInterlockError("Önce keçe grubunu 'Crawl' modunda döndürüp kontrol etmelisiniz!");
@@ -459,6 +509,9 @@ function handleDriveCommand(node, cmd) {
     state.wireSpeed = cmd === "Run" ? state.yankeeSpeed : (cmd === "Crawl" ? 30 : 0);
     logEvent(`Keçe/Elek grubu '${cmd}' moduna alındı (${state.wireSpeed} m/dk).`);
   } else if (node.id === "reel_drum_m6") {
+    if (node.speedMode === "Run" && cmd !== "Run") {
+      return showInterlockError("Reel Drum RUN moduna geçtikten sonra geriye dönük Crawl/Stop verilemez!");
+    }
     if (cmd === "Run" && node.speedMode !== "Crawl") {
       return showInterlockError("Mal sarıcıyı (Reel Drum) önce 'Crawl' ile döndürüp ardından 'Run' moduna almalısınız!");
     }
@@ -471,23 +524,49 @@ function handleDriveCommand(node, cmd) {
 }
 
 function handleGenericStart(node) {
-  // 1. OSİLASYON KİLİTLERİ
-  if (node.id === "sw_3500" && !state.nodes.osc_wire_needle.state.endsWith("run")) {
-    return showInterlockError("Elek iğneli osilasyon motoru (Wire Needle İstasyon - 1407) çalışmadan SCWW 3500 kPa devreye girmez!");
-  }
-  if (node.id === "cww_2800" && !state.nodes.osc_wire_fan.state.endsWith("run")) {
-    return showInterlockError("Elek dökücü osilasyon motoru (Wire Fan İstasyon - 1408) çalışmadan CWW 2800 kPa devreye girmez!");
-  }
-  if (node.id === "scww_2000" && !state.nodes.osc_felt_needle.state.endsWith("run")) {
-    return showInterlockError("Keçe iğneli osilasyon motoru (Felt Needle İstasyon - 2410) çalışmadan SCWW 2000 kPa devreye girmez!");
-  }
-
-  // 2. TAIL CUTTER SUYU (70.3 Fresh Water) — Auto'da Stock ON ile kendi başlar, Manual'de Stock ON sonrası start izni alır
-  if (node.id === "sw_fresh" && !state.stockOn) {
-    return showInterlockError("Fresh Water (Tail Cutter Suyu) hamur almadan (Stock ON) önce çalıştırılamaz!");
+  // 1. OSİLASYON MOTORLARI: Fault yoksa çalışmasına hiçbir engel yoktur
+  if (node.id.startsWith("osc_")) {
+    if (node.state === "fault") {
+      return showInterlockError(`${node.label} üzerinde Fault arızası var!`);
+    }
+    node.state = node.mode === "Auto" ? "auto-run" : "man-run";
+    logEvent(`${node.label} çalıştırıldı.`);
+    closeFaceplate();
+    evaluateProgress();
+    return;
   }
 
-  // 3. TURBO VAKUM
+  // 2. TAIL CUTTER POMPASI (70.3 Fresh Water): Auto veya Manual fark etmeksizin Stock ON olmadan devreye giremez
+  if (node.id === "sw_fresh") {
+    if (!state.stockOn) {
+      return showInterlockError("Tail Cutter pompası (Fresh Water) Stock ON ile hamur alınmadan kesinlikle devreye giremez!");
+    }
+    node.state = node.mode === "Auto" ? "auto-run" : "man-run";
+    logEvent("Tail Cutter pompası (70.3 Fresh Water) devreye alındı.");
+    closeFaceplate();
+    evaluateProgress();
+    return;
+  }
+
+  // 3. SHOWER WATER DİĞER SULAR (Press Çıta Yağlama hariç): Makine & keçe RUN + >200 m/dk + Osilasyon şartı
+  const isOtherShower = ["sw_3500", "cww_200", "cww_2800", "scww_2000"].includes(node.id);
+  if (isOtherShower) {
+    const bothRun = state.nodes.suction_press_m3.speedMode === "Run" && state.yankeeSpeed > 200 && state.wireSpeed > 200;
+    if (!bothRun) {
+      return showInterlockError("Press çıta yağlama hariç bu duş suları makine ve keçe RUN olup 200 m/dk üzerine çıkmadan start almaz!");
+    }
+    if (node.id === "sw_3500" && !state.nodes.osc_wire_needle.state.endsWith("run")) {
+      return showInterlockError("Elek iğneli osilasyon motoru (Wire Needle - 1407) çalışmadan SCWW 3500 kPa devreye girmez!");
+    }
+    if (node.id === "cww_2800" && !state.nodes.osc_wire_fan.state.endsWith("run")) {
+      return showInterlockError("Elek dökücü osilasyon motoru (Wire Fan - 1408) çalışmadan CWW 2800 kPa devreye girmez!");
+    }
+    if (node.id === "scww_2000" && !state.nodes.osc_felt_needle.state.endsWith("run")) {
+      return showInterlockError("Keçe iğneli osilasyon motoru (Felt Needle - 2410) çalışmadan SCWW 2000 kPa devreye girmez!");
+    }
+  }
+
+  // 4. TURBO VAKUM
   if (node.id === "vac_group_start") {
     if (!state.nodes.vac_group_auto.active) {
       return showInterlockError("Önce 'Vacuum Group Auto' butonuna basarak manueldeki turbo blower'ı otomatiğe almalısınız!");
@@ -526,20 +605,46 @@ function handleButtonAction(node) {
     state.nodes.rel_pump.state = "auto-run";
     logEvent("Coating pompaları (Modifier, Coating, Release) devreye alındı.");
   } else if (node.id === "doc_cutoff" || node.id === "doc_creping" || node.id === "doc_cleaning") {
-    if (!state.coatingRunning) {
-      return showInterlockError("10.9 Coating kimyasalları devreye alınmadan Yankee raspaları basılamaz!");
+    // Pres basılıyken raspaların üçü birden açılamaz; en az 1 raspa basılı kalmalıdır!
+    if (node.active) {
+      const activeDocs = [state.nodes.doc_cutoff.active, state.nodes.doc_creping.active, state.nodes.doc_cleaning.active].filter(Boolean).length;
+      if ((state.pressClosed || state.pressLoaded) && activeDocs <= 1) {
+        return showInterlockError("Pres basılı iken raspaların üçü birden açılamaz! En az bir raspa kesinlikle basılı kalmalıdır.");
+      }
+      node.active = false;
+      logEvent(`${node.label} kaldırıldı (açıldı).`);
+    } else {
+      if (!state.coatingRunning) {
+        return showInterlockError("10.9 Coating kimyasalları devreye alınmadan Yankee raspaları basılamaz!");
+      }
+      node.active = true;
+      logEvent(`${node.label} basıldı.`);
     }
-    node.active = true;
-    logEvent(`${node.label} basıldı.`);
   } else if (node.id === "press_close") {
+    // Yankee ve keçe/elek grubu ikisi birden RUN ve aynı hızda olmadan pres ne CLOSE ne LOAD olabilir!
+    const yankeeRun = state.nodes.yankee_m4.state.endsWith("run") && state.nodes.yankee_m5.state.endsWith("run");
+    const wireRun = state.nodes.suction_press_m3.speedMode === "Run";
+    const speedSynced = state.yankeeSpeed === state.wireSpeed && state.yankeeSpeed > 0;
+
+    if (!yankeeRun || !wireRun || !speedSynced) {
+      return showInterlockError("Yankee RUN'da iken keçe/elek grubu Crawl'da ise veya hızlar eşit değilse pres ne CLOSE ne LOAD olabilir! Önce ikisi de RUN ve aynı hızda olmalıdır.");
+    }
+
     const activeDocs = [state.nodes.doc_cutoff.active, state.nodes.doc_creping.active, state.nodes.doc_cleaning.active].filter(Boolean).length;
     if (activeDocs < 2) {
-      return showInterlockError("En az 2 raspa (Cut off / Cleaning / Creping) basılı olmadan pres yaklaştırılamaz (Close)!");
+      return showInterlockError("En az 2 raspa basılı olmadan Suction Press Roll yaklaştırılamaz (Close)!");
     }
     node.active = true;
     state.pressClosed = true;
-    logEvent("Saha ustası Suction Press Roll'u CLOSE (yakınlaştırma) konumuna getirdi.");
+    logEvent("Suction Press Roll CLOSE (yakınlaştırma) konumuna geçti.");
   } else if (node.id === "press_load") {
+    const yankeeRun = state.nodes.yankee_m4.state.endsWith("run") && state.nodes.yankee_m5.state.endsWith("run");
+    const wireRun = state.nodes.suction_press_m3.speedMode === "Run";
+    const speedSynced = state.yankeeSpeed === state.wireSpeed && state.yankeeSpeed > 0;
+
+    if (!yankeeRun || !wireRun || !speedSynced) {
+      return showInterlockError("Yankee ve keçe/elek grubu ikisi birden RUN ve aynı hızda olmadan pres LOAD yapılamaz!");
+    }
     if (!state.pressClosed) {
       return showInterlockError("Pres önce 'CLOSE' konumuna getirilmeden 'LOAD' (baskı) yapılamaz!");
     }
@@ -559,7 +664,7 @@ function handleButtonAction(node) {
       return showInterlockError("Önce sol üstteki 'Approach Auto' butonuna basmalısınız!");
     }
     if (!state.nodes.hp_sealing_pump.state.endsWith("run")) {
-      return showInterlockError("Yüksek Basınçlı (HP) Salmastra Suyu kapalı! 10.3 Fresh Water sayfasında LP hattının üstündeki HP Sealing Water'ı açmadan elekler start almaz.");
+      return showInterlockError("Yüksek Basınçlı (HP) Salmastra Suyu kapalı! 10.3 Fresh Water sayfasında üst hattaki HP Sealing Water'ı açmadan elekler start almaz.");
     }
     node.active = true;
     state.screensRunning = true;
@@ -588,9 +693,8 @@ function handleButtonAction(node) {
     state.headboxPress = 140;
     state.jwRatio = 0.420;
     state.nodes.hbx_auto_btn.indicator = "white";
-    logEvent("Headbox FILL aktif: Kısa ve uzun fan pompaları %20 doluma ulaştı. Auto kilidi beyaza döndü, hemen Auto'ya basabilirsiniz.");
+    logEvent("Headbox FILL aktif: Kısa ve uzun fan pompaları %20 doluma ulaştı. Hemen Headbox AUTO yapabilirsiniz.");
   } else if (node.id === "hbx_auto_btn") {
-    // Fill'den hemen sonra yapılabilir, makine hızı engel değildir!
     if (!state.headboxFilled) {
       return showInterlockError("Önce 'Headbox FILL' yapıp fan pompalarını %20 doldurmalısınız! (Auto kutucuğu kırmızı)");
     }
@@ -617,12 +721,11 @@ function handleButtonAction(node) {
     state.stockOn = true;
     state.stockFlow = 1000;
 
-    // Tail Cutter suyu (70.3 Fresh Water) Auto modundaysa otomatik çalışır; Manual modundaysa artık start izni açılır
     if (state.nodes.sw_fresh.mode === "Auto") {
       state.nodes.sw_fresh.state = "auto-run";
-      logEvent("Shortcuts -> Stock ON aktif! Tail Cutter suyu (70.3 Fresh Water) Auto modunda olduğu için otomatik devreye girdi.");
+      logEvent("Shortcuts -> Stock ON aktif! Tail Cutter pompası (70.3 Fresh Water) Auto modunda olduğu için otomatik devreye girdi.");
     } else {
-      logEvent("Shortcuts -> Stock ON aktif! Tail Cutter suyu Manual modunda — artık 70.3 sayfasından start verebilirsiniz.");
+      logEvent("Shortcuts -> Stock ON aktif! Şimdi 70.3 Shower Water sayfasından Tail Cutter pompasına start verebilirsiniz.");
     }
   } else if (node.id === "hood_wet_close") {
     if (!state.hoodTempSet) {
@@ -639,19 +742,15 @@ function handleButtonAction(node) {
     }
     node.active = true;
     logEvent(`Kuru kısım (Dry End) Hood kapatıldı, L/A damperi açılarak ${state.hoodTemp}°C sıcak hava akışı başladı.`);
-  } else if (node.id === "qcs_tail_cutter") {
+  } else if (node.id === "qcs_thread_paper") {
     if (!state.nodes.sw_fresh.state.endsWith("run")) {
-      return showInterlockError("70.3 Shower Water sayfasındaki Fresh Water (Tail Cutter Suyu) çalışmadan Tek Katır devreye alınamaz!");
+      return showInterlockError("70.3 Shower Water sayfasındaki Tail Cutter pompası çalıştırılmadan kağıt bağlanamaz!");
+    }
+    if (!state.hoodReady) {
+      return showInterlockError("Wet End ve Dry End Hood'lar kapatılmadan kağıt bağlanamaz!");
     }
     if (!state.reelReady) {
-      return showInterlockError("Reel Drum (Run) ve Spool Starter hazır olmadan Tek Katır devreye alınamaz!");
-    }
-    node.active = true;
-    state.tailCutterActive = true;
-    logEvent("Tek Katır (Tail Cutter) devreye alındı, kağıt şeridi kesildi.");
-  } else if (node.id === "qcs_thread_paper") {
-    if (!state.tailCutterActive) {
-      return showInterlockError("Önce Tek Katırı (Tail Cutter) devreye almalısınız!");
+      return showInterlockError("Reel Drum (Run) ve Spool Starter hazır olmadan kağıt bağlanamaz!");
     }
     node.active = true;
     state.paperThreaded = true;
@@ -667,17 +766,17 @@ function openInterlockModal() {
   list.innerHTML = "";
 
   const rules = [
-    { ok: state.nodes.scww_350.state.endsWith("run"), text: "1. Press Sita Yağlama Suyu (SCWW 350 kPa) çalışıyor" },
-    { ok: state.wireSpeed >= 120, text: "2. Keçe/Elek grubu Crawl sonrası 120 m/dk senkron hızda" },
+    { ok: state.nodes.scww_350.state.endsWith("run"), text: "1. Press Çıta Yağlama Suyu (SCWW 350 kPa) çalışıyor" },
+    { ok: state.nodes.suction_press_m3.speedMode === "Run" && state.yankeeSpeed === state.wireSpeed, text: "2. Yankee ve Keçe/Elek grubu ikisi birden RUN ve aynı hızda" },
     { ok: state.vacuumRunning, text: "3. Turbo Vakum sistemi devrede (-40 kPa)" },
-    { ok: state.showersReady, text: "4. Osilasyonlar (1407/1408/2410) çalışıyor -> Ana duşlar devrede" },
+    { ok: state.showersReady && state.yankeeSpeed > 200, text: "4. Hız > 200 m/dk + Osilasyonlar (1407/1408/2410) -> Ana duşlar devrede" },
     { ok: state.coatingRunning, text: "5. Coating kimyasal pompaları aktif" },
-    { ok: state.pressLoaded, text: "6. En az 2 raspa basılı ve Suction Press Roll LOAD konumunda" },
+    { ok: state.pressLoaded, text: "6. İki grup RUN + En az 2 raspa basılı -> Suction Press CLOSE & LOAD" },
     { ok: state.nodes.hp_sealing_pump.state.endsWith("run"), text: "7. HP Sealing Water (10.3 Fresh Water üst hat) açık" },
     { ok: state.screensRunning && state.dilutionRunning, text: "8. Approach Screens ve Dilution Control çalışıyor" },
     { ok: state.headboxAuto, text: "9. Headbox FILL (%20) sonrası doğrudan Headbox AUTO aktif" },
-    { ok: state.hoodTempSet && state.utmRunning && state.stockOn && state.stockFlow >= 1000, text: "10. Hood sıcaklığı (275/300°C) girildi + UTM Start + Stock ON + İlk hamur akışı verildi" },
-    { ok: state.hoodReady && state.nodes.sw_fresh.state.endsWith("run") && state.reelReady, text: "11. Wet/Dry Hood kapalı + Tail Cutter suyu açık + Reel Drum & Spool hazır" }
+    { ok: state.hoodTempSet && state.utmRunning && state.stockOn && state.nodes.sw_fresh.state.endsWith("run"), text: "10. Hood sıcaklığı (275/300°C) + UTM Start + Stock ON + Tail Cutter pompası aktif" },
+    { ok: state.stockFlow >= 1000 && state.hoodReady && state.reelReady, text: "11. İlk hamur akışı girildi + Hood'lar kapalı + Reel Drum & Spool hazır" }
   ];
 
   rules.forEach(r => {
