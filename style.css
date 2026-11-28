@@ -444,35 +444,30 @@ button {
   transform: scale(1.14);
 }
 
-/* 1. Otomatikte & Duruyor -> İçi boş yeşil kontürlü */
 .state-auto-stop {
   background: #e1e4e8;
   border: 3px solid #1a9e38;
   color: #1a9e38;
 }
 
-/* 2. Manuelde & Duruyor -> İçi boş mavi kontürlü */
 .state-man-stop {
   background: #e1e4e8;
   border: 3px solid #0066cc;
   color: #0066cc;
 }
 
-/* 3. Manuelde & Çalışıyor -> İçi dolu mavi */
 .state-man-run {
   background: #0066cc;
   border: 2px solid #003d7a;
   color: #ffffff;
 }
 
-/* 4. Otomatikte & Çalışıyor -> İçi dolu yeşil + >> */
 .state-auto-run {
   background: #16a34a;
   border: 2px solid #0d5c2a;
   color: #ffffff;
 }
 
-/* 5. Arıza / Fault -> Kırmızı çarpı */
 .state-fault {
   background: #fee2e2;
   border: 3px solid #dc2626;
@@ -507,6 +502,20 @@ button {
   background: #16a34a;
   color: #fff;
   border-color: #0d5c2a;
+}
+
+/* QCS Resimdeki 2000 Yazısının Üstündeki Dijital Hız Kutusu */
+.dna-speed-box {
+  background: #0d1117;
+  border: 2px solid #16a34a;
+  color: #3fb950;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 800;
+  font-family: Consolas, monospace;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.75);
+  white-space: nowrap;
 }
 
 .ind-square {
