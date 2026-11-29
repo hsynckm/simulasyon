@@ -61,9 +61,9 @@ const INITIAL_NODES = [
   { id: "osc_felt_needle", screen: "shower_water", type: "motor", label: "Felt Needle Osilasyon (2410)", x: 94, y: 77, state: "man-stop", mode: "Manual" },
   { id: "osc_coating", screen: "shower_water", type: "motor", label: "Coating İstasyon (2431)", x: 94, y: 91, state: "man-stop", mode: "Manual" },
 
-  // 70.9.4 Wire/Press Section (Sadece Yankee 1 ve Suction Press Roll tıklanabilir; hepsi Yeşil Auto kalır)
-  { id: "yankee_m5", screen: "wire_press", type: "motor", label: "Yankee 2 (M5 - Slave)", x: 37, y: 68, state: "auto-run", mode: "Auto", speedMode: "Run", clickable: false },
-  { id: "yankee_m4", screen: "wire_press", type: "motor", label: "Yankee 1 (M4 - Master)", x: 51, y: 68, state: "auto-run", mode: "Auto", speedMode: "Run", clickable: true, isMasterDrive: true },
+// 70.9.4 Wire/Press Section (Sadece Yankee 1 ve Suction Press Roll tıklanabilir; Slave motorlara kesinlikle müdahale edilemez)
+  { id: "yankee_m5", screen: "wire_press", type: "motor", label: "Yankee 2 (M5 - Slave)", x: 37, y: 68, state: "auto-run", mode: "Auto", speedMode: "Start", clickable: false },
+  { id: "yankee_m4", screen: "wire_press", type: "motor", label: "Yankee 1 (M4 - Master)", x: 51, y: 68, state: "auto-run", mode: "Auto", speedMode: "Start", clickable: true, isMasterDrive: true },
   { id: "suction_press_m3", screen: "wire_press", type: "motor", label: "Suction Press Roll (M3 - Master)", x: 64, y: 68, state: "auto-stop", mode: "Auto", speedMode: "Stop", clickable: true, isMasterDrive: true },
   { id: "lead_roll_m2", screen: "wire_press", type: "motor", label: "Lead Roll (M2 - Slave)", x: 78, y: 68, state: "auto-stop", mode: "Auto", clickable: false },
   { id: "forming_roll_m1", screen: "wire_press", type: "motor", label: "Forming Roll (M1 - Slave)", x: 92, y: 68, state: "auto-stop", mode: "Auto", clickable: false },
