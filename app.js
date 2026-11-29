@@ -1,6 +1,6 @@
-// TM2 Valmet DNA Operatör Simülatörü Çekirdek Mantığı (V7 — Wire/Press Master-Slave Kesin Kilidi)
+// TM2 Valmet DNA Operatör Simülatörü Çekirdek Mantığı (V8 — Ayrı Dry/Wet End Hood Sıcaklık Kontrolleri)
 
-const COORD_STORAGE_KEY = "tm2_dna_saved_coords_v1";
+const COORD_STORAGE_KEY = "tm2_dna_saved_coords_v2";
 
 let state = {};
 let activeScreenId = "shower_water";
@@ -49,8 +49,10 @@ function initState() {
     headboxPress: 0,
     jwRatio: 0.000,
     stockFlow: 0,
-    hoodTemp: 0,
-    hoodTempSet: false,
+    dryTemp: 0,
+    dryTempSet: false,
+    wetTemp: 0,
+    wetTempSet: false,
     vacuumRunning: false,
     showersReady: false,
     coatingRunning: false,
@@ -136,7 +138,7 @@ function evaluateProgress() {
     s.cww_2800.state.endsWith("run") &&
     s.scww_350.state.endsWith("run");
 
-  state.hoodReady = state.hoodTempSet && s.hood_wet_close.active && s.hood_dry_close.active;
+  state.hoodReady = state.dryTempSet && state.wetTempSet && s.hood_wet_close.active && s.hood_dry_close.active;
   state.reelReady = s.reel_drum_m6.speedMode === "Run" && s.reel_spool_m7.state.endsWith("run");
 
   while (state.currentStep <= STEPS.length) {
@@ -257,7 +259,6 @@ function renderHotspots() {
   const coachOn = document.getElementById("chk-coach-mode").checked;
   const currentStepObj = STEPS[Math.min(state.currentStep - 1, STEPS.length - 1)];
 
-  // Müdahale edilemeyen Slave motorların listesi
   const slaveIds = ["yankee_m5", "lead_roll_m2", "forming_roll_m1"];
 
   Object.values(state.nodes)
@@ -338,7 +339,6 @@ function renderHotspots() {
 
       el.onclick = () => {
         if (editorMode) return;
-        // Yankee 2, Lead Roll ve Forming Roll'a kesinlikle hiçbir müdahale yapılamaz
         if (isSlave) {
           return showInterlockError(`${node.label} bağımlı (Slave) motordur; buradan hiçbir komut verilemez veya manuele alınamaz! Komutu Master sürücüden verin.`);
         }
@@ -419,33 +419,51 @@ function openFaceplate(node) {
       closeFaceplate();
       evaluateProgress();
     });
-  } else if (node.id === "hood_damper_temp") {
+  } else if (node.id === "hood_dry_temp") {
     dyn.innerHTML = `
       <div class="fp-input-group">
-        <label>Hood Başlangıç Kurutma Sıcaklığı (°C):</label>
-        <select id="inp-hood-temp">
+        <label>Dry End (Kuru Kısım) Sıcaklığı (°C):</label>
+        <select id="inp-dry-temp">
           <option value="275" selected>275 °C (Başlangıç Kurutma)</option>
           <option value="300">300 °C (Başlangıç Kurutma)</option>
           <option value="450">450 °C (Tam Üretim Sıcaklığı)</option>
         </select>
       </div>`;
-    addFpBtn("Sıcaklığı Uygula", true, () => {
-      const tempVal = parseInt(document.getElementById("inp-hood-temp").value, 10);
-      state.hoodTemp = tempVal;
-      state.hoodTempSet = true;
+    addFpBtn("Dry End Sıcaklığını Uygula", true, () => {
+      const tempVal = parseInt(document.getElementById("inp-dry-temp").value, 10);
+      state.dryTemp = tempVal;
+      state.dryTempSet = true;
       node.active = true;
-      node.label = `Hood Sıcaklığı: ${tempVal}°C`;
-      logEvent(`Hood başlangıç sıcaklığı ${tempVal}°C olarak ayarlandı.`);
+      node.label = `Dry End Sıcaklığı: ${tempVal}°C`;
+      logEvent(`Dry End (Kuru Kısım) sıcaklığı ${tempVal}°C olarak ayarlandı.`);
+      closeFaceplate();
+      evaluateProgress();
+    });
+  } else if (node.id === "hood_wet_temp") {
+    dyn.innerHTML = `
+      <div class="fp-input-group">
+        <label>Wet End (Yaş Kısım) Sıcaklığı (°C):</label>
+        <select id="inp-wet-temp">
+          <option value="275" selected>275 °C (Başlangıç Kurutma)</option>
+          <option value="300">300 °C (Başlangıç Kurutma)</option>
+          <option value="450">450 °C (Tam Üretim Sıcaklığı)</option>
+        </select>
+      </div>`;
+    addFpBtn("Wet End Sıcaklığını Uygula", true, () => {
+      const tempVal = parseInt(document.getElementById("inp-wet-temp").value, 10);
+      state.wetTemp = tempVal;
+      state.wetTempSet = true;
+      node.active = true;
+      node.label = `Wet End Sıcaklığı: ${tempVal}°C`;
+      logEvent(`Wet End (Yaş Kısım) sıcaklığı ${tempVal}°C olarak ayarlandı.`);
       closeFaceplate();
       evaluateProgress();
     });
   } else if (node.id === "yankee_m4") {
-    // Yankee 1: Sadece Start, Stop ve Crawl verilir; Yankee 2 bununla birlikte hareket eder
     ["Start", "Stop", "Crawl"].forEach(opt => {
       addFpBtn(opt, opt === "Start" || opt === "Crawl", () => handleDriveCommand(node, opt));
     });
   } else if (node.id === "suction_press_m3") {
-    // Suction Press Roll: Crawl, Run, Start, Stop verilir; Lead Roll ve Forming Roll onunla hareket eder
     ["Crawl", "Run", "Start", "Stop"].forEach(opt => {
       addFpBtn(opt, opt === "Crawl" || opt === "Run", () => handleDriveCommand(node, opt));
     });
@@ -568,7 +586,6 @@ function handleGenericStop(node) {
 
 function handleDriveCommand(node, cmd) {
   if (node.id === "yankee_m4") {
-    // Yankee 1: Sadece Start, Stop ve Crawl; Yankee 2 bununla birlikte hareket eder
     if (cmd === "Stop" && (state.wireSpeed > 0 || state.pressLoaded)) {
       closeFaceplate();
       return showInterlockError("Keçe grubu dönerken veya pres basılıyken Yankee durdurulamaz!");
@@ -588,7 +605,6 @@ function handleDriveCommand(node, cmd) {
     }
     logEvent(`Yankee 1 '${cmd}' komutunu aldı -> Yankee 2 birlikte hareket etti.`);
   } else if (node.id === "suction_press_m3") {
-    // Suction Press Roll: Crawl, Run, Start, Stop; Lead Roll ve Forming Roll onunla hareket eder
     if (node.speedMode === "Run" && (cmd === "Crawl" || cmd === "Stop")) {
       closeFaceplate();
       return showInterlockError("Keçe/elek grubu RUN modunda şartları sağladıktan sonra geriye dönük Crawl veya Stop komutu verilemez!");
@@ -868,23 +884,27 @@ function handleButtonAction(node) {
     state.stockFlow = 1000;
     logEvent("Shortcuts -> Stock ON aktif! Şimdi 70.3 Shower Water sayfasından Tail Cutter pompasına start verebilirsiniz.");
   } else if (node.id === "hood_wet_close") {
-    if (!state.hoodTempSet) {
+    if (!state.wetTempSet) {
       closeFaceplate();
-      return showInterlockError("Hood'ları kapatmadan önce başlangıç sıcaklığını (275°C veya 300°C) girmelisiniz!");
+      return showInterlockError("Yaş Kısım (Wet End) Hood'u kapatmadan önce altındaki 'Wet End Sıcaklığı'ndan 275°C veya 300°C girmelisiniz!");
     }
     if (!state.stockOn || state.stockFlow < 1000) {
       closeFaceplate();
       return showInterlockError("Stock ON deyip ilk hamur akışlarını girdikten sonra Hood'lar kapatılabilir!");
     }
     node.active = true;
-    logEvent("Yaş kısım (Wet End) Hood kapatıldı.");
+    logEvent(`Yaş kısım (Wet End) Hood kapatıldı (${state.wetTemp}°C sıcak hava devrede).`);
   } else if (node.id === "hood_dry_close") {
+    if (!state.dryTempSet) {
+      closeFaceplate();
+      return showInterlockError("Kuru Kısım (Dry End) Hood'u kapatmadan önce altındaki 'Dry End Sıcaklığı'ndan 275°C veya 300°C girmelisiniz!");
+    }
     if (!state.nodes.hood_wet_close.active) {
       closeFaceplate();
       return showInterlockError("Önce Yaş Kısım (Wet End) Hood kapatılmalıdır!");
     }
     node.active = true;
-    logEvent(`Kuru kısım (Dry End) Hood kapatıldı, L/A damperi açılarak ${state.hoodTemp}°C sıcak hava akışı başladı.`);
+    logEvent(`Kuru kısım (Dry End) Hood kapatıldı (${state.dryTemp}°C sıcak hava devrede).`);
   } else if (node.id === "qcs_thread_paper") {
     if (!state.nodes.sw_fresh.state.endsWith("run")) {
       closeFaceplate();
@@ -892,7 +912,7 @@ function handleButtonAction(node) {
     }
     if (!state.hoodReady) {
       closeFaceplate();
-      return showInterlockError("Wet End ve Dry End Hood'lar kapatılmadan kağıt bağlanamaz!");
+      return showInterlockError("Wet End ve Dry End Hood'lar (sıcaklıkları girilip) kapatılmadan kağıt bağlanamaz!");
     }
     if (!state.reelReady) {
       closeFaceplate();
@@ -921,7 +941,7 @@ function openInterlockModal() {
     { ok: state.nodes.hp_sealing_pump.state.endsWith("run"), text: "7. HP Sealing Water (10.3 Fresh Water üst hat) açık" },
     { ok: state.screensRunning && state.dilutionRunning, text: "8. Approach Screens ve Dilution Control çalışıyor" },
     { ok: state.headboxAuto, text: "9. Headbox FILL (%20) sonrası doğrudan Headbox AUTO aktif" },
-    { ok: state.hoodTempSet && state.utmRunning && state.stockOn && state.nodes.sw_fresh.state.endsWith("run"), text: "10. Hood sıcaklığı (275/300°C) + UTM Start + Stock ON + Tail Cutter pompası aktif" },
+    { ok: state.dryTempSet && state.wetTempSet && state.utmRunning && state.stockOn && state.nodes.sw_fresh.state.endsWith("run"), text: "10. Dry/Wet End sıcaklıkları (275/300°C) + UTM Start + Stock ON + Tail Cutter pompası aktif" },
     { ok: state.stockFlow >= 1000 && state.hoodReady && state.reelReady, text: "11. İlk hamur akışı girildi + Hood'lar kapalı + Reel Drum & Spool hazır" }
   ];
 
