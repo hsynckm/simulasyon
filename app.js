@@ -1,4 +1,4 @@
-// TM2 Valmet DNA Operatör Simülatörü Çekirdek Mantığı (V6 — Group Auto / Group Start & İnterlock Düzeltmesi)
+// TM2 Valmet DNA Operatör Simülatörü Çekirdek Mantığı (V7 — Wire/Press Master-Slave Kesin Kilidi)
 
 const COORD_STORAGE_KEY = "tm2_dna_saved_coords_v1";
 
@@ -68,7 +68,7 @@ function initState() {
     nodes: nodesMap
   };
   activeScreenId = "shower_water";
-  logEvent("Simülasyon başlatıldı. Yankee Run (120 m/dk), keçe grubu duruyor.", "ok");
+  logEvent("Simülasyon başlatıldı. Yankee 1-2 çalışıyor (120 m/dk), keçe grubu duruyor.", "ok");
 }
 
 function logEvent(msg, type = "") {
@@ -257,19 +257,24 @@ function renderHotspots() {
   const coachOn = document.getElementById("chk-coach-mode").checked;
   const currentStepObj = STEPS[Math.min(state.currentStep - 1, STEPS.length - 1)];
 
+  // Müdahale edilemeyen Slave motorların listesi
+  const slaveIds = ["yankee_m5", "lead_roll_m2", "forming_roll_m1"];
+
   Object.values(state.nodes)
     .filter(n => n.screen === activeScreenId)
     .forEach(node => {
+      const isSlave = slaveIds.includes(node.id) || node.clickable === false;
+
       const el = document.createElement("div");
       el.className = "dna-node";
       el.style.left = node.x + "%";
       el.style.top = node.y + "%";
 
-      if (node.clickable === false) {
-        el.style.cursor = "not-allowed";
+      if (isSlave && !editorMode) {
+        el.style.cursor = "default";
       }
 
-      if (coachOn && currentStepObj && currentStepObj.screen === activeScreenId && node.clickable !== false) {
+      if (coachOn && currentStepObj && currentStepObj.screen === activeScreenId && !isSlave) {
         el.classList.add("pulse-target");
       }
 
@@ -333,8 +338,9 @@ function renderHotspots() {
 
       el.onclick = () => {
         if (editorMode) return;
-        if (node.clickable === false) {
-          return showInterlockError("70.9.4 sayfasında sadece Yankee 1 (M4) ve Suction Press Roll (M3) üzerinden komut verilebilir; diğer silindirler senkron (Slave) çalışır.");
+        // Yankee 2, Lead Roll ve Forming Roll'a kesinlikle hiçbir müdahale yapılamaz
+        if (isSlave) {
+          return showInterlockError(`${node.label} bağımlı (Slave) motordur; buradan hiçbir komut verilemez veya manuele alınamaz! Komutu Master sürücüden verin.`);
         }
         openFaceplate(node);
       };
@@ -344,6 +350,10 @@ function renderHotspots() {
 }
 
 function openFaceplate(node) {
+  if (["yankee_m5", "lead_roll_m2", "forming_roll_m1"].includes(node.id) || node.clickable === false) {
+    return;
+  }
+
   currentTargetNode = node;
   const modal = document.getElementById("faceplate-modal");
   document.getElementById("fp-title").textContent = node.label;
@@ -378,14 +388,14 @@ function openFaceplate(node) {
         return showInterlockError("Suction Press Roll yüklenmeden (Load) makine 700 m/dk üzerine çıkarılamaz!");
       }
       state.yankeeSpeed = val;
-      if (state.nodes.suction_press_m3.speedMode === "Run") {
+      if (state.nodes.suction_press_m3.speedMode === "Run" || state.nodes.suction_press_m3.speedMode === "Start") {
         state.wireSpeed = val;
       }
       if (state.headboxAuto) {
         state.headboxPress = Math.round(val * 0.467);
         state.jwRatio = 0.970;
       }
-      logEvent(`Yankee hız referansı ${val} m/dk yapıldı (Run modundaki tüm gruba iletildi).`);
+      logEvent(`Yankee hız referansı ${val} m/dk yapıldı (Run modundaki gruba iletildi).`);
       closeFaceplate();
       evaluateProgress();
     });
@@ -429,13 +439,15 @@ function openFaceplate(node) {
       closeFaceplate();
       evaluateProgress();
     });
-  } else if (node.id === "suction_press_m3") {
-    ["Tatil Hızı", "Crawl", "Run", "Stop"].forEach(opt => {
-      addFpBtn(opt, opt === "Crawl" || opt === "Run", () => handleDriveCommand(node, opt));
-    });
   } else if (node.id === "yankee_m4") {
+    // Yankee 1: Sadece Start, Stop ve Crawl verilir; Yankee 2 bununla birlikte hareket eder
+    ["Start", "Stop", "Crawl"].forEach(opt => {
+      addFpBtn(opt, opt === "Start" || opt === "Crawl", () => handleDriveCommand(node, opt));
+    });
+  } else if (node.id === "suction_press_m3") {
+    // Suction Press Roll: Crawl, Run, Start, Stop verilir; Lead Roll ve Forming Roll onunla hareket eder
     ["Crawl", "Run", "Start", "Stop"].forEach(opt => {
-      addFpBtn(opt, opt === "Run" || opt === "Start", () => handleDriveCommand(node, opt));
+      addFpBtn(opt, opt === "Crawl" || opt === "Run", () => handleDriveCommand(node, opt));
     });
   } else if (node.id === "reel_drum_m6") {
     ["Crawl", "Run", "Stop"].forEach(opt => {
@@ -555,42 +567,52 @@ function handleGenericStop(node) {
 }
 
 function handleDriveCommand(node, cmd) {
-  if (node.id === "suction_press_m3") {
-    if (node.speedMode === "Run" && (cmd === "Crawl" || cmd === "Stop" || cmd === "Tatil Hızı")) {
+  if (node.id === "yankee_m4") {
+    // Yankee 1: Sadece Start, Stop ve Crawl; Yankee 2 bununla birlikte hareket eder
+    if (cmd === "Stop" && (state.wireSpeed > 0 || state.pressLoaded)) {
+      closeFaceplate();
+      return showInterlockError("Keçe grubu dönerken veya pres basılıyken Yankee durdurulamaz!");
+    }
+    const running = cmd === "Start" || cmd === "Crawl";
+    const st = running ? "auto-run" : "auto-stop";
+    node.speedMode = cmd;
+    node.state = st;
+    state.nodes.yankee_m5.state = st;
+    state.nodes.yankee_m5.speedMode = cmd;
+    if (cmd === "Stop") {
+      state.yankeeSpeed = 0;
+    } else if (cmd === "Crawl") {
+      state.yankeeSpeed = 30;
+    } else if (cmd === "Start" && state.yankeeSpeed < 120) {
+      state.yankeeSpeed = 120;
+    }
+    logEvent(`Yankee 1 '${cmd}' komutunu aldı -> Yankee 2 birlikte hareket etti.`);
+  } else if (node.id === "suction_press_m3") {
+    // Suction Press Roll: Crawl, Run, Start, Stop; Lead Roll ve Forming Roll onunla hareket eder
+    if (node.speedMode === "Run" && (cmd === "Crawl" || cmd === "Stop")) {
       closeFaceplate();
       return showInterlockError("Keçe/elek grubu RUN modunda şartları sağladıktan sonra geriye dönük Crawl veya Stop komutu verilemez!");
     }
 
     const sitaOk = state.nodes.scww_350.state.endsWith("run");
-    if ((cmd === "Crawl" || cmd === "Run" || cmd === "Tatil Hızı") && !sitaOk) {
+    if ((cmd === "Crawl" || cmd === "Run" || cmd === "Start") && !sitaOk) {
       closeFaceplate();
       return showInterlockError("Press çıta yağlama suyu (SCWW 350 kPa) kapalı! Su açılmadan keçe grubu döndürülemez.");
     }
-    if (cmd === "Run" && node.speedMode !== "Crawl" && state.wireSpeed === 0) {
+    if ((cmd === "Run" || cmd === "Start") && node.speedMode !== "Crawl" && state.wireSpeed === 0) {
       closeFaceplate();
-      return showInterlockError("Önce keçe grubunu 'Crawl' modunda döndürüp kontrol etmelisiniz!");
+      return showInterlockError("Önce Suction Press Roll'u 'Crawl' modunda döndürüp kontrol etmelisiniz!");
     }
 
-    node.speedMode = cmd;
-    const running = cmd === "Crawl" || cmd === "Run" || cmd === "Tatil Hızı";
+    const effectiveMode = cmd === "Start" ? "Run" : cmd;
+    node.speedMode = effectiveMode;
+    const running = effectiveMode === "Crawl" || effectiveMode === "Run";
     const st = running ? "auto-run" : "auto-stop";
     node.state = st;
     state.nodes.lead_roll_m2.state = st;
     state.nodes.forming_roll_m1.state = st;
-    state.wireSpeed = cmd === "Run" ? state.yankeeSpeed : (cmd === "Crawl" ? 30 : (cmd === "Tatil Hızı" ? 15 : 0));
-    logEvent(`Suction Press Roll, Lead Roll ve Forming Roll birlikte '${cmd}' moduna geçti (${state.wireSpeed} m/dk).`);
-  } else if (node.id === "yankee_m4") {
-    if (cmd === "Stop" && (state.wireSpeed > 0 || state.pressLoaded)) {
-      closeFaceplate();
-      return showInterlockError("Keçe grubu dönerken veya pres basılıyken Yankee durdurulamaz!");
-    }
-    const running = cmd === "Crawl" || cmd === "Run" || cmd === "Start";
-    const st = running ? "auto-run" : "auto-stop";
-    node.speedMode = cmd === "Start" ? "Run" : cmd;
-    node.state = st;
-    state.nodes.yankee_m5.state = st;
-    state.nodes.yankee_m5.speedMode = node.speedMode;
-    logEvent(`Yankee 1 ve Yankee 2 senkron olarak '${cmd}' moduna geçti.`);
+    state.wireSpeed = effectiveMode === "Run" ? state.yankeeSpeed : (effectiveMode === "Crawl" ? 30 : 0);
+    logEvent(`Suction Press Roll '${cmd}' komutunu aldı -> Lead Roll ve Forming Roll birlikte hareket etti (${state.wireSpeed} m/dk).`);
   } else if (node.id === "reel_drum_m6") {
     if (node.speedMode === "Run" && cmd !== "Run") {
       closeFaceplate();
@@ -668,14 +690,13 @@ function handleGenericStart(node) {
 function handleButtonAction(node) {
   if (node.id === "vac_group_auto") {
     node.active = true;
-    // Turbo Vacuum sayfasındaki TÜM motor/pompaları istisnasız Auto (Yeşil) moduna alır
     Object.values(state.nodes)
       .filter(n => n.screen === "turbo_vacuum" && n.type === "motor")
       .forEach(m => {
         m.mode = "Auto";
         m.state = m.state.endsWith("run") ? "auto-run" : "auto-stop";
       });
-    logEvent("Vacuum Group Auto aktif: Sayfadaki tüm mavi motor ve pompalar (Separator Pump 1 dahil) yeşile (Auto) döndü.", "ok");
+    logEvent("Vacuum Group Auto aktif: Sayfadaki tüm mavi motor ve pompalar yeşile (Auto) döndü.", "ok");
   } else if (node.id === "vac_group_start") {
     const vacMotors = Object.values(state.nodes).filter(n => n.screen === "turbo_vacuum" && n.type === "motor");
     const hasManual = vacMotors.some(m => m.mode !== "Auto");
