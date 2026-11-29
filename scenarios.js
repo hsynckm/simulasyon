@@ -1,4 +1,4 @@
-// TM2 Valmet DNA Operatör Devreye Alma Senaryo, Boru Akışı & Ekran Yapılandırması (V5)
+// TM2 Valmet DNA Operatör Devreye Alma Senaryo, Boru Akışı & Ekran Yapılandırması (V8)
 
 const SCREENS = [
   { id: "fresh_water", code: "10.3", name: "Fresh Water", image: "images/fresh water.jpg" },
@@ -49,7 +49,7 @@ const INITIAL_NODES = [
   { id: "lp_sealing_pump", screen: "fresh_water", type: "motor", label: "LP Sealing Water (4.0 Bar)", x: 27, y: 82, state: "auto-run", mode: "Auto" },
   { id: "hp_sealing_pump", screen: "fresh_water", type: "motor", label: "HP Sealing Water (Üst Hat)", x: 76, y: 75, state: "auto-stop", mode: "Auto" },
 
-  // 70.3 Shower Water (Manuel modda olanlar mavi başlar; Auto olanlara elle start için önce Manual'e alınır)
+  // 70.3 Shower Water
   { id: "sw_3500", screen: "shower_water", type: "motor", label: "SCWW 3500 kPa (Elek İğneli)", x: 17, y: 65, state: "man-stop", mode: "Manual" },
   { id: "cww_200", screen: "shower_water", type: "motor", label: "CWW 200 kPa (Raspa Yağlama)", x: 17, y: 71, state: "man-stop", mode: "Manual" },
   { id: "cww_2800", screen: "shower_water", type: "motor", label: "CWW 2800 kPa (Elek Dökücü)", x: 17, y: 77, state: "man-stop", mode: "Manual" },
@@ -61,14 +61,14 @@ const INITIAL_NODES = [
   { id: "osc_felt_needle", screen: "shower_water", type: "motor", label: "Felt Needle Osilasyon (2410)", x: 94, y: 77, state: "man-stop", mode: "Manual" },
   { id: "osc_coating", screen: "shower_water", type: "motor", label: "Coating İstasyon (2431)", x: 94, y: 91, state: "man-stop", mode: "Manual" },
 
-// 70.9.4 Wire/Press Section (Sadece Yankee 1 ve Suction Press Roll tıklanabilir; Slave motorlara kesinlikle müdahale edilemez)
+  // 70.9.4 Wire/Press Section (Sadece Yankee 1 ve Suction Press Roll tıklanabilir; Slave motorlara kesinlikle müdahale edilemez)
   { id: "yankee_m5", screen: "wire_press", type: "motor", label: "Yankee 2 (M5 - Slave)", x: 37, y: 68, state: "auto-run", mode: "Auto", speedMode: "Start", clickable: false },
   { id: "yankee_m4", screen: "wire_press", type: "motor", label: "Yankee 1 (M4 - Master)", x: 51, y: 68, state: "auto-run", mode: "Auto", speedMode: "Start", clickable: true, isMasterDrive: true },
   { id: "suction_press_m3", screen: "wire_press", type: "motor", label: "Suction Press Roll (M3 - Master)", x: 64, y: 68, state: "auto-stop", mode: "Auto", speedMode: "Stop", clickable: true, isMasterDrive: true },
   { id: "lead_roll_m2", screen: "wire_press", type: "motor", label: "Lead Roll (M2 - Slave)", x: 78, y: 68, state: "auto-stop", mode: "Auto", clickable: false },
   { id: "forming_roll_m1", screen: "wire_press", type: "motor", label: "Forming Roll (M1 - Slave)", x: 92, y: 68, state: "auto-stop", mode: "Auto", clickable: false },
 
-  // 10.5.1 Turbo Vacuum System (Mavi Manuel motorlar Group Auto ile yeşile döner, ardından Group Start alır)
+  // 10.5.1 Turbo Vacuum System
   { id: "vac_group_auto", screen: "turbo_vacuum", type: "button", label: "Vacuum Group Auto", x: 65, y: 15, active: false },
   { id: "vac_group_start", screen: "turbo_vacuum", type: "button", label: "Group Start", x: 65, y: 21, active: false },
   { id: "turbo_blower_m", screen: "turbo_vacuum", type: "motor", label: "Turbo Blower Motor", x: 90, y: 60, state: "man-stop", mode: "Manual", group: "vacuum" },
@@ -88,7 +88,7 @@ const INITIAL_NODES = [
   { id: "press_load", screen: "press_stretchers", type: "button", label: "Suction Press: LOAD", x: 38, y: 77, active: false },
   { id: "press_close", screen: "press_stretchers", type: "button", label: "Suction Press: CLOSE", x: 38, y: 89, active: false },
 
-  // 11.5 Approach Screens (Mavi Manuel motorlar Approach Auto ile yeşile döner, ardından Group Start alır)
+  // 11.5 Approach Screens
   { id: "scr_group_auto", screen: "approach_screens", type: "button", label: "Approach Auto", x: 6, y: 19, active: false },
   { id: "scr_group_start", screen: "approach_screens", type: "button", label: "Group Start", x: 6, y: 24, active: false },
   { id: "sw_prim_screen", screen: "approach_screens", type: "motor", label: "SW Prim.screen", x: 67, y: 44, state: "man-stop", mode: "Manual", group: "screens" },
@@ -103,10 +103,11 @@ const INITIAL_NODES = [
   { id: "fan_pump_y", screen: "headbox", type: "motor", label: "Fan Pump (Kısa/Y)", x: 49, y: 63, state: "auto-stop", mode: "Auto" },
   { id: "fan_pump_h", screen: "headbox", type: "motor", label: "Fan Pump (Uzun/H)", x: 55, y: 63, state: "auto-stop", mode: "Auto" },
 
-  // 62.1 WE AirCap / Hood (Dry End solda kuru kısımda, Wet End sağda yaş kısımda ayrıldı)
-  { id: "hood_damper_temp", screen: "we_hood", type: "button", label: "Hood Sıcaklık Ayarı (275-300°C)", x: 38, y: 42, active: false },
+  // 62.1 WE AirCap / Hood (Kuru ve Yaş kısım ayrı sıcaklık ve üstte kapatma butonları)
   { id: "hood_dry_close", screen: "we_hood", type: "button", label: "Dry End Hood CLOSE", x: 19, y: 78, active: false },
-  { id: "hood_wet_close", screen: "we_hood", type: "button", label: "Wet End Hood CLOSE", x: 56, y: 78, active: false },
+  { id: "hood_dry_temp", screen: "we_hood", type: "button", label: "Dry End Sıcaklığı", x: 19, y: 88, active: false },
+  { id: "hood_wet_close", screen: "we_hood", type: "button", label: "Wet End Hood CLOSE", x: 53, y: 78, active: false },
+  { id: "hood_wet_temp", screen: "we_hood", type: "button", label: "Wet End Sıcaklığı", x: 56, y: 88, active: false },
 
   // 70.9.3 Reel Section
   { id: "reel_drum_m6", screen: "reel_section", type: "motor", label: "Reel Drum (M6)", x: 63, y: 68, state: "auto-stop", mode: "Auto", speedMode: "Stop", isMasterDrive: true },
@@ -125,7 +126,7 @@ const STEPS = [
     id: 1,
     screen: "shower_water",
     title: "Press Çıta Yağlama Suyunu Aç (SCWW 350 kPa)",
-    desc: "Yankee Run'da, keçe grubu duruyor. Kuru keçeyi döndürmeden önce press çıta yağlama suyuna start verilmelidir (yeşil/otomatik motorlar doğrudan elle start almaz, önce Manual/Mavi olmalıdır).",
+    desc: "Yankee Run'da, keçe grubu duruyor. Kuru keçeyi döndürmeden önce press çıta yağlama suyuna start verilmelidir.",
     targetText: "70.3 Shower Water sayfasında sol alttan ikinci pompa olan 'SCWW 350 kPa (Press Çıta Yağlama)' motoruna tıklayıp Start verin.",
     checkDone: (s) => s.nodes.scww_350.state.endsWith("run")
   },
@@ -196,10 +197,10 @@ const STEPS = [
   {
     id: 10,
     screen: "we_hood",
-    title: "Hızı 1100 m/dk Yap & Hood Sıcaklığını Gir (275-300°C)",
-    desc: "Hamur alıp hood'ları kapatmadan önce 62.1 WE AirCap sayfasından başlangıç sıcaklığını 275°C veya 300°C girin ve hızı 1100 m/dk yapın.",
-    targetText: "62.1 WE AirCap sayfasında 'Hood Sıcaklık Ayarı'ndan 275°C veya 300°C girin ve hızı 1100 m/dk yapın.",
-    checkDone: (s) => s.hoodTempSet && s.yankeeSpeed >= 1100
+    title: "Hızı 1100 m/dk Yap & Dry/Wet End Sıcaklıklarını Ayrı Ayrı Gir (275-300°C)",
+    desc: "Hamur alıp hood'ları kapatmadan önce 62.1 WE AirCap sayfasından hem Dry End hem Wet End başlangıç sıcaklıklarını ayrı ayrı 275°C veya 300°C girin ve hızı 1100 m/dk yapın.",
+    targetText: "62.1 sayfasında sol alttaki 'Dry End Sıcaklığı' ve sağ alttaki 'Wet End Sıcaklığı' butonlarından ayrı ayrı 275°C / 300°C girin, hızı 1100 m/dk yapın.",
+    checkDone: (s) => s.dryTempSet && s.wetTempSet && s.yankeeSpeed >= 1100
   },
   {
     id: 11,
@@ -221,7 +222,7 @@ const STEPS = [
     id: 13,
     screen: "qcs_overview",
     title: "İlk Hamur Akışlarını Gir (1000 -> 1300 l/min) & Hood'ları Kapat",
-    desc: "SW/HW Stock Flow 'L' modunda ilk hamur akışlarını girdikten sonra 62.1 sayfasında sağdaki Wet End ve soldaki Dry End Hood'ları kapatın.",
+    desc: "SW/HW Stock Flow 'L' modunda ilk hamur akışlarını girdikten sonra 62.1 sayfasında Wet End ve Dry End Hood'ları kapatın.",
     targetText: "90 QCS'ten Stock Flow (en az 1000 l/min) girin, ardından 62.1 sayfasında Wet End ve Dry End Hood'ları kapatın.",
     checkDone: (s) => s.stockFlow >= 1000 && s.hoodReady
   },
